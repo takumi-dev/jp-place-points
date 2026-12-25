@@ -14,11 +14,11 @@ input[type=range]{padding:0}button,summary{cursor:pointer;font-weight:600;color:
 <h1>座標から地域を調べる</h1><p>日本の都道府県をオフラインで判定。地名から代表座標も検索できます。</p>
 <section><form id="controls"><label>検索方法<select id="mode"><option value="reverse">緯度経度 → 地域</option><option value="name">地名・コード → 代表座標</option></select></label>
 <div id="coords"><label>緯度<input id="lat" type="number" step="any" value="35.6812"></label><label>経度<input id="lng" type="number" step="any" value="139.7671"></label>
-<p><button type="button" id="tokyo">東京駅</button> <button type="button" id="kyoto">京都</button> <button type="button" id="sea">太平洋</button></p></div>
+<p><button type="button" id="tokyo">東京駅</button> <button type="button" id="kyoto">京都</button> <button type="button" id="island">座間味村</button> <button type="button" id="sea">太平洋</button></p></div>
 <div id="names" hidden><label>地名・かな・コード<input id="query" value="府中市" maxlength="64"></label><small>例　東京都、さっぽろし、JP-13、13101</small><p><button type="button" id="download">GeoJSON を保存</button></p></div><button id="reset" type="reset">初期値に戻す</button></form>
 <article aria-live="polite"><small id="label">境界データによる概算</small><div id="result" class="big"></div><p id="note"></p><div id="list"></div></article></section>
 <details open><summary>TypeScript の使用例</summary><textarea aria-label="Code" id="code" rows="5" readonly></textarea><button id="copy">コードをコピー</button><span role="status" id="msg"></span></details>
-<footer>47都道府県、1,741市区町村。逆引きは47都道府県の簡略境界を使用。住所の確定には使えません。<details><summary>データ出典・利用条件</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"><!-- NOTICE --></pre></details></footer></main>
+<footer>47都道府県、1,741市区町村。逆引きは簡略境界と自治体代表点を使用。確度は距離による目安です。住所の確定には使えません。<details><summary>データ出典・利用条件</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"><!-- NOTICE --></pre></details></footer></main>
 <!-- SDK-LICENSE -->
 <script>
 const el=id=>document.getElementById(id),code=el('code'),controls=el('controls')
@@ -34,7 +34,7 @@ const labelOf=p=>(p.prefecture?getPlace(p.prefecture).name+' ':'')+p.name
 function render(){
  const reverse=el('mode').value==='reverse'
  el('coords').hidden=!reverse;el('names').hidden=reverse;list.replaceChildren();code.value='';note.textContent=''
- el('label').textContent=reverse?'簡略境界による推定':'一致した代表点'
+ el('label').textContent=reverse?'都道府県の推定':'一致した代表点'
  if(!reverse){
  const q=el('query').value,hits=findPlaces(q)
  result.textContent=hits.length+' 件'
@@ -45,18 +45,20 @@ function render(){
  }
  const a=el('lat').valueAsNumber,b=el('lng').valueAsNumber
  if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180){result.textContent='緯度 ±90、経度 ±180 の範囲で入力してください';return}
- const hit=regionAt(a,b)
- result.textContent=hit.status==='ambiguous'?'境界付近・判定保留':hit.prefecture?hit.prefecture.name:'該当する地域なし'
- note.textContent=hit.status==='ambiguous'?hit.candidates.map(labelOf).join('、'):'簡略境界から3km以内は判定を保留します。離島の一部は未収録です。'
+ const hit=regionAtWithConfidence(a,b)
+ result.textContent=hit.prefecture?.name??'該当する地域なし'
+ note.textContent=hit.prefecture?'確度　'+({high:'高',medium:'中',low:'低'})[hit.confidence]+'　｜　'+(hit.method==='nearby-office'?'自治体代表点で補完':'簡略境界による推定'):'区域にも近くの代表点にも一致しません。'
+ if(hit.candidates.length>1)row('候補',hit.candidates.map(labelOf).join('、'))
+ if(hit.referenceDistanceKm!==undefined)row('補完に使った代表点まで',hit.referenceDistanceKm.toFixed(2)+' km')
  if(hit.edgeDistanceKm!==undefined)row('簡略境界までの概算距離',hit.edgeDistanceKm.toFixed(2)+' km')
  if(hit.prefecture)row('都道府県コード',hit.prefecture.code)
  if(hit.prefecture){
  const m=nearestPlace(a,b,{kind:'municipality'})
  row('近くの自治体代表点（所属判定とは別）',labelOf(m.place)+'　約 '+m.distanceKm.toFixed(1)+' km')
  }
- code.value="import { regionAt } from 'jp-place-points/reverse';\nconst region = regionAt("+a+", "+b+");\nconsole.log(region.status, region.prefecture?.name);"
+ code.value="import { regionAtWithConfidence } from 'jp-place-points/reverse';\nconst region = regionAtWithConfidence("+a+", "+b+");\nconsole.log(region.prefecture?.name, region.confidence, region.method);"
 }
 el('download').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(toGeoJSON(findPlaces(el('query').value)))],{type:'application/geo+json'}));link.download='places.geojson';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),500)}
-for(const [id,x,y] of [['tokyo',35.6812,139.7671],['kyoto',35.01,135.75],['sea',35,150]])el(id).onclick=()=>{el('lat').value=x;el('lng').value=y;render()}
+for(const [id,x,y] of [['tokyo',35.6812,139.7671],['kyoto',35.01,135.75],['island',26.23,127.303],['sea',35,150]])el(id).onclick=()=>{el('lat').value=x;el('lng').value=y;render()}
 controls.oninput=render;controls.onreset=()=>setTimeout(render,0);render()
 </script></html>

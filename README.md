@@ -14,13 +14,13 @@ npm install github:takumi-dev/jp-place-points#v0.1.0
 
 ```ts
 import { getPlace, findPlaces, nearestPlace, toGeoJSON } from 'jp-place-points'
-import { regionAt } from 'jp-place-points/reverse'
+import { regionAtWithConfidence } from 'jp-place-points/reverse'
 
 getPlace('JP-13')                 // 東京都の概算重心
 findPlaces('府中市')               // 東京都・広島県
 findPlaces('ふちゅうし', { prefecture: 34 })
-const result = regionAt(35.6812, 139.7671)
-if (result.status === 'inside') console.log(result.prefecture?.name)
+const result = regionAtWithConfidence(35.6812, 139.7671)
+console.log(result.prefecture?.name, result.confidence, result.method)
 nearestPlace(35.6812, 139.7671, { kind: 'municipality' })
 toGeoJSON(findPlaces('札幌市'))
 ```
@@ -34,14 +34,21 @@ toGeoJSON(findPlaces('札幌市'))
 
 ## 逆引きの限界と検証
 
-境界データは `/reverse` のみが読み込みます。簡略境界までの距離が `marginKm`（既定3km）以内、または候補が複数なら `ambiguous`、領域外や未収録なら `unmatched` を返します。このとき `prefecture` は未定義です。候補は `candidates`、距離の概算は `edgeDistanceKm` で確認できます。海岸、離島、県境に誤差があり、住所・契約・行政手続の確定には使えません。
+境界データは `/reverse` から読み込みます。`regionAt` は県境付近でも最有力の都道府県を返します。`regionAtWithConfidence` は同じ結果に判定方法と確度を追加します。確度は距離に基づく目安で、正答率を示すものではありません。
 
-`npm run audit:regions` で自治体代表点と所属都道府県を照合できます。この標本は全国の任意地点の正答率を示すものではありません。
+| confidence | 既定の条件 |
+|---|---|
+| high | 一つの区域に入り、簡略境界から3km超 |
+| medium | 境界から1km超、3km以内 |
+| low | 1km以内、境界共有、複数候補、または自治体代表点で補完 |
+| none | 候補なし。遠洋や未収録地域など |
 
-| 余白 | 一致 | 異なる県 | 保留 | 領域外 |
-|---|---:|---:|---:|---:|
-| 0 km | 1,668 | 20 | 1 | 52 |
-| 3 km | 1,201 | 0 | 488 | 52 |
+- `status` は簡略境界内なら `inside`、代表点による補完なら `estimated`、範囲外なら `unmatched`。最後の場合だけ `prefecture` は未定義です。`method` は順に `polygon`、`nearby-office`、`none` です。
+- `candidates` は採用した候補が先頭です。共有境界で決め手がない場合は都道府県コード順です。`edgeDistanceKm` は選んだ県の簡略境界までの概算、`referenceDistanceKm` は補完した代表点までの距離です。
+- 第3引数の `marginKm` は確度を下げる範囲（既定3km）です。低確度の距離はそのうち最大1kmです。`fallbackKm` は区域外で代表点を探す距離（既定3km）です。県境から3km以内などで別の県の代表点と競合した場合の補正は最大250mです。`{ fallbackKm: 0 }` で補完を無効にできます。
+- 海岸近くの海上が陸地と推定される場合があり、離島には未収録地域があります。契約や行政手続の住所確定には使えません。
+
+`npm run audit:regions` で代表点1,741件の整合性を検査できます。簡略境界だけでは一致1,669件、別の県20件、範囲外52件。既定設定では72件を代表点で補い、1,741件が一致します。判定に同じ代表点を使うため独立した精度検証にはなりません。
 
 市区町村の区域は同梱していません。独自に用意した GeoJSON の Polygon / MultiPolygon に対しては飛び地・穴・共有境界を扱えます。
 

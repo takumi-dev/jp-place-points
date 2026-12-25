@@ -1,19 +1,26 @@
 import { findPlaces } from '../dist/index.js';
-import { regionAt } from '../dist/reverse.js';
+import { regionAtWithConfidence } from '../dist/reverse.js';
 const rows = findPlaces('', { kind: 'municipality' });
-for (const marginKm of [0, 1, 2, 3, 4, 5]) {
-  const counts = { correct: 0, wrong: 0, ambiguous: 0, unmatched: 0 };
-  const wrong = [];
+for (const fallbackKm of [0, 3]) {
+  const counts = {
+    correct: 0,
+    wrong: 0,
+    unmatched: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    office: 0,
+  };
   for (const p of rows) {
-    const r = regionAt(p.lat, p.lng, { marginKm });
-    if (r.status !== 'inside') counts[r.status]++;
-    else if (r.prefecture.code === p.prefecture) counts.correct++;
-    else {
-      counts.wrong++;
-      wrong.push([p.name, r.prefecture.name, r.edgeDistanceKm.toFixed(2)]);
+    const r = regionAtWithConfidence(p.lat, p.lng, { fallbackKm });
+    if (!r.prefecture) {
+      counts.unmatched++;
+      continue;
     }
+    counts[r.confidence]++;
+    if (r.method === 'nearby-office') counts.office++;
+    if (r.prefecture.code === p.prefecture) counts.correct++;
+    else counts.wrong++;
   }
-  console.log(marginKm, counts);
-  if (!marginKm) console.log(wrong);
+  console.log({ fallbackKm, ...counts });
 }
-console.log('Tokyo Station', regionAt(35.6812, 139.7671).edgeDistanceKm);

@@ -1,5 +1,5 @@
 import { polygons } from './boundaries.js';
-import { getPlace } from './index.js';
+import { getPlace, nearestPlace } from './index.js';
 type Point = readonly number[];
 type Ring = readonly Point[];
 type Polygon = readonly Ring[];
@@ -162,36 +162,85 @@ function edgeDistance(lat: number, lng: number, code: string) {
       }
   return 111.195 * Math.sqrt(best);
 }
-/** Estimate a prefecture using simplified polygons. Border and coastline matches
- * inside the requested margin are withheld. A non-match never snaps to land.
+export interface RegionOptions {
+  /** Distance from a simplified edge that lowers confidence. Defaults to 3 km. */
+  marginKm?: number;
+  /** Maximum distance to a reference office for missing polygons. Zero disables all office corrections. */
+  fallbackKm?: number;
+}
+export type RegionConfidence = 'high' | 'medium' | 'low' | 'none';
+/** Return a best estimate even near a border. Confidence is a distance-based
+ * indicator, not a calibrated probability. No polygon and no nearby reference
+ * means no match, e.g. in the open ocean.
  * @example
- * regionAt(35.6812,139.7671).prefecture?.name // 東京都
+ * regionAtWithConfidence(35.6812,139.7671).prefecture?.name // 東京都
  */
+export function regionAtWithConfidence(
+  lat: number,
+  lng: number,
+  { marginKm = 3, fallbackKm = 3 }: RegionOptions = {},
+) {
+  for (const km of [marginKm, fallbackKm])
+    if (!Number.isFinite(km) || km < 0)
+      throw new RangeError('Expected a non-negative distance in km');
+  const hits = locate(lat, lng).sort((a, b) =>
+    a.properties.code.localeCompare(b.properties.code),
+  );
+  const candidates = hits.map((h) => h.properties);
+  const first = candidates[0];
+  const edge = first ? edgeDistance(lat, lng, first.code) : undefined;
+  const shared = hits.length > 1 || hits.some((h) => h.relation === 'boundary');
+  // A distant office in the next prefecture should never overrule a polygon.
+  // Constrain corrections to the immediate vicinity of an office near the edge.
+  const nearby =
+    fallbackKm > 0 && (edge === undefined || edge <= 3 || shared)
+      ? nearestPlace(lat, lng, { kind: 'municipality' })
+      : undefined;
+  const limit = first ? Math.min(fallbackKm, 0.25) : fallbackKm;
+  const office =
+    nearby && nearby.distanceKm <= limit
+      ? getPlace(nearby.place.prefecture!)
+      : undefined;
+  const useOffice = !!office && office !== first;
+  const prefecture = useOffice ? office : first;
+  if (useOffice) {
+    const i = candidates.indexOf(office);
+    if (i >= 0) candidates.splice(i, 1);
+    candidates.unshift(office);
+  }
+  const edgeDistanceKm = useOffice ? edgeDistance(lat, lng, office.code) : edge;
+  const confidence: RegionConfidence = !prefecture
+    ? 'none'
+    : useOffice || shared || (edge ?? 0) <= Math.min(1, marginKm)
+      ? 'low'
+      : (edge ?? 0) <= marginKm
+        ? 'medium'
+        : 'high';
+  return {
+    status: !prefecture
+      ? ('unmatched' as const)
+      : useOffice
+        ? ('estimated' as const)
+        : ('inside' as const),
+    prefecture,
+    confidence,
+    method: !prefecture
+      ? ('none' as const)
+      : useOffice
+        ? ('nearby-office' as const)
+        : ('polygon' as const),
+    candidates,
+    edgeDistanceKm,
+    referenceDistanceKm: useOffice ? nearby?.distanceKm : undefined,
+  };
+}
+/** Resolve a prefecture without suppressing near-edge matches. */
 export function regionAt(
   lat: number,
   lng: number,
-  { marginKm = 3 }: { marginKm?: number } = {},
+  options: RegionOptions = {},
 ) {
-  if (!Number.isFinite(marginKm) || marginKm < 0)
-    throw new RangeError('Invalid margin');
-  const hits = locate(lat, lng);
-  const candidates = hits.map((h) => h.properties);
-  const distance =
-    candidates.length === 1
-      ? edgeDistance(lat, lng, candidates[0]!.code)
-      : undefined;
-  const ambiguous =
-    hits.length > 1 ||
-    hits.some((h) => h.relation === 'boundary') ||
-    (distance !== undefined && distance <= marginKm);
-  return {
-    status: !hits.length
-      ? ('unmatched' as const)
-      : ambiguous
-        ? ('ambiguous' as const)
-        : ('inside' as const),
-    prefecture: ambiguous ? undefined : candidates[0],
-    candidates,
-    edgeDistanceKm: distance,
-  };
+  const { status, prefecture, candidates, edgeDistanceKm } =
+    regionAtWithConfidence(lat, lng, options);
+  return { status, prefecture, candidates, edgeDistanceKm };
 }
