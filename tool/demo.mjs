@@ -1,0 +1,23 @@
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+const read = (p) => readFileSync(p, 'utf8');
+const sources = [
+  'dist/data.js',
+  'dist/index.js',
+  'dist/boundaries.js',
+  'dist/reverse.js',
+];
+const runtime = sources
+  .map((p) =>
+    read(p)
+      .replace(/^import .*$/gm, '')
+      .replace(/^export /gm, ''),
+  )
+  .join('\n');
+if (/<\/script/i.test(runtime)) throw Error('Unexpected script terminator');
+const page = read('tool/demo.html')
+  .replace('/* LIBRARY */', () => runtime)
+  .replace('<!-- NOTICE -->', () =>
+    read('NOTICE.md').replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
+  );
+mkdirSync('docs', { recursive: true });
+writeFileSync('docs/index.html', page);

@@ -1,0 +1,17 @@
+{
+  "jpall": {
+    "repo": "code4fukui/localgovjp",
+    "path": "localgovjp.json",
+    "blob": "ca805dfb60fa9481cb76013cbbad89a5d3211e43"
+  },
+  "jp47": {
+    "repo": "code4fukui/localgovjp",
+    "path": "prefjp.json",
+    "blob": "ba8651331dbdb6cd24ce392c461a5771d8c5c736"
+  },
+  "jpShape2": {
+    "repo": "johnmorrisdotca/chizu",
+    "path": "src/data/divisions-geo/jp.data.ts",
+    "blob": "e70e7d06c499cccd3c2bd14fb6f453316e058352"
+  }
+}
