@@ -8,6 +8,10 @@ Find a reference point for a place name or estimate the prefecture of a coordina
 
 Compare the result for Tokyo Station with a point in the Pacific Ocean. Leave the prefecture unset if there is no match.
 
+Review candidate areas and approximate distances near boundaries. Select **スマホ幅の要約を見る** for a narrow preview of up to three results. Switch back for all fields.
+
+<img src="docs/views/compact.svg" width="360" alt="地域の判定 · jp-place-points">
+
 ## Quick start
 
 ```sh
