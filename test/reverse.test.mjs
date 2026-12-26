@@ -103,3 +103,28 @@ test('island estimate is explicit and can be disabled', () => {
   assert.equal(r.prefecture.code, 'JP-47');
   assert.equal(regionAt(p.lat, p.lng, { fallbackKm: 0 }).status, 'unmatched');
 });
+
+test('coastal and cross-border probes independent of the office centroids', () => {
+  // Approximate neighborhood probes on either side of the Tama, Edo and Kanmon crossings.
+  const probes = [
+    [35.5625,139.716,'13'], [35.531,139.697,'14'],
+    [35.636,139.883,'12'], [35.663,139.872,'13'],
+    [35.103,139.077,'22'], [35.147,139.102,'14'],
+    [43.197,140.994,'01'], [26.206,127.65,'47'],
+    [33.95,130.923,'35'], [33.944,130.961,'40'],
+  ];
+  for (const [lat,lng,code] of probes) {
+    const r = regionAtWithConfidence(lat,lng,{fallbackKm:0});
+    assert.equal(r.prefecture?.code, 'JP-'+code);
+    assert.equal(r.method,'polygon');
+    assert.ok(['medium','low'].includes(r.confidence));
+  }
+});
+test('offshore probes have no inferred administrative area', () => {
+  for (const [lat,lng] of [[35.5,139.85],[34.4,139.55],[33.6,135.0]]) {
+    const r = regionAtWithConfidence(lat,lng);
+    assert.equal(r.status,'unmatched');
+    assert.equal(r.confidence,'none');
+    assert.deepEqual(r.candidates,[]);
+  }
+});

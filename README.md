@@ -1,8 +1,12 @@
 # jp-place-points
 
-日本の都道府県・市区町村をオフラインで検索
+都道府県や市区町村の名前から地図に表示する代表点を探せます。座標から都道府県を推定し、判定が難しい場所では候補を確認できます。都道府県と市区町村のデータを同梱し、オフラインで検索できます。
 
 [English](README.en.md) · [デモ](https://takumi-dev.github.io/jp-place-points/) · [動くサンプル](example/main.ts) · [MIT](LICENSE)
+
+## 使用例　店舗の位置から都道府県を補う
+
+東京駅の近くにある店舗を登録する場面です。「東京駅」と「太平洋」で判定結果を比較できます。地名検索に切り替えて「府中市」と入力すると、東京と広島の候補が表示されます。手元の [docs/index.html](docs/index.html) をブラウザで開くと試せます。
 
 ## 使い方
 
@@ -11,6 +15,21 @@ GitHub から導入する場合は Git と npm が必要です。サンプルの
 ```sh
 npm install github:takumi-dev/jp-place-points#v0.1.0
 ```
+
+手元のソースから使う場合は、リポジトリ直下で `npm ci`、`npm pack` の順に実行します。アプリのフォルダで `npm install /path/to/jp-place-points-0.1.0.tgz` を実行してください。
+
+店舗の登録画面で、判定の確度が高い場合だけ都道府県を入力しておく例です。ほかの場合は利用者に選んでもらいます。
+
+```ts
+import { regionAtWithConfidence } from 'jp-place-points/reverse'
+
+const store = { lat: 35.6812, lng: 139.7671 }
+const region = regionAtWithConfidence(store.lat, store.lng)
+const preset = region.confidence === 'high' ? region.prefecture?.name : undefined
+console.log(preset ?? '要確認') // => 東京都
+```
+
+### 関連する操作
 
 ```ts
 import { getPlace, findPlaces, nearestPlace, toGeoJSON } from 'jp-place-points'
@@ -23,6 +42,25 @@ const result = regionAtWithConfidence(35.6812, 139.7671)
 console.log(result.prefecture?.name, result.confidence, result.method)
 nearestPlace(35.6812, 139.7671, { kind: 'municipality' })
 toGeoJSON(findPlaces('札幌市'))
+```
+
+## 自治体コードから地図上の点を取得する
+
+`getPlace` は該当なしなら `undefined`、該当すれば `code`、`name`、`lat`（緯度）、`lng`（経度）などを返します。`kana`、`en`、`localCode` はデータがある場合だけ使えます。`findPlaces` の結果は配列で、`limit` で件数を指定できます。
+
+`nearestPlace` は条件に合う代表点があれば `place` と距離 `distanceKm` を返し、なければ `undefined` になります。次の例では庁舎自体の座標を使うので距離は0です。
+
+代表点の種類は `source` で確認できます。`office` は庁舎、`area-center` は区域の概算重心を示します。
+
+次の例をアプリのフォルダに `example.mts` として保存し、Node.js 22.18以降で `node example.mts` を実行すると、末尾のコメントと同じ結果になります。
+
+```ts
+import { getPlace, nearestPlace } from 'jp-place-points'
+
+const office = getPlace('13101')
+if (!office) throw new Error('13101')
+const hit = nearestPlace(office.lat, office.lng, { kind: 'municipality' })
+console.log(hit?.place.name, hit?.distanceKm) // => 千代田区 0
 ```
 
 ## 何を返すか
