@@ -144,3 +144,5 @@ if (!office) throw new Error('13101')
 const hit = nearestPlace(office.lat, office.lng, { kind: 'municipality' })
 console.log(hit?.place.name, hit?.distanceKm) // => 千代田区 0
 ```
+
+[CDN integration example](https://takumi-dev.github.io/jp-place-points/cdn-form.html) loads the pinned npm script directly and fills editable registration-form fields. The municipality is only a nearby representative-point suggestion, not a boundary determination. Preview the resulting form JSON without submitting. The [local copy](docs/browser.html) works without npm publication or network access.

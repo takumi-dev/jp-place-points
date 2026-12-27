@@ -16,6 +16,7 @@ p.purpose{max-width:48em;line-height:1.65;margin:0 0 1em}h2.use-case{font-size:1
 <p class="purpose">都道府県や市区町村の名前から地図に表示する代表点を探せます。座標から都道府県を推定し、判定が難しい場所では候補を確認できます。</p>
 <h2 class="use-case">使用例　店舗の位置から都道府県を補う</h2>
 <p>東京駅の近くにある店舗を登録する場面です。「東京駅」と「太平洋」で判定結果を比較できます。地名検索に切り替えて「府中市」と入力すると、東京と広島の候補が表示されます。</p>
+<p><a href="cdn-form.html">CDNを使った店舗登録フォーム例</a>（<a href="browser.html">オフライン版</a>）</p>
 <section><form id="controls"><label>検索方法<select id="mode"><option value="reverse">緯度経度 → 地域</option><option value="name">地名・コード → 代表座標</option></select></label>
 <div id="coords"><label>緯度<input id="lat" type="number" step="any" value="35.6812"></label><label>経度<input id="lng" type="number" step="any" value="139.7671"></label>
 <p><button type="button" id="tokyo">東京駅</button> <button type="button" id="kyoto">京都</button> <button type="button" id="island">座間味村</button> <button type="button" id="sea">太平洋</button></p></div>

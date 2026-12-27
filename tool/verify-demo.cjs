@@ -62,7 +62,21 @@ const { pathToFileURL } = require('node:url');
     await page.locator('#location').click();
     assert.match(await page.locator('#message').innerText(), /拒否/);
     assert.equal(await page.evaluate(() => globalThis.gpsCalls), 2);
+    assert.equal(await page.locator('#prefecture').inputValue(),'東京都');
+    assert.ok(await page.locator('#municipality').inputValue());
+    await page.locator('#preview').click();
+    assert.equal(JSON.parse(await page.locator('#submission').innerText()).prefecture,'東京都');
     assert.deepEqual(errors, []);
+    // Simulate jsDelivr serving the exact frozen local browser distribution.
+    const cdn = 'https://cdn.jsdelivr.net/npm/jp-place-points@0.1.0/dist/browser.js';
+    await page.route(cdn, route=>route.fulfill({contentType:'application/javascript',path:'dist/browser.js'}));
+    await page.goto(pathToFileURL('docs/cdn-form.html').href);
+    assert.equal(await page.locator('#prefecture').inputValue(),'東京都');
+    await page.locator('#prefecture').fill('確認済み');
+    await page.locator('#preview').click();
+    const preview=JSON.parse(await page.locator('#submission').innerText());
+    assert.equal(preview.prefecture,'確認済み');assert.equal(preview.prefectureCode,'');
+    assert.deepEqual(errors,['External request']);
   } finally {
     await browser.close();
   }
