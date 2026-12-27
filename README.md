@@ -4,6 +4,12 @@
 
 [English](README.en.md) · [デモ](https://takumi-dev.github.io/jp-place-points/) · [動くサンプル](example/main.ts) · [MIT](LICENSE)
 
+## こんな使い方ができます
+
+- **現在地の都道府県を調べる**　スマートフォンの座標から都道府県を推定し、店舗検索のエリアを自動で選択できます。境界付近では候補を表示できます。
+- **地名で地図を移動する**　入力した市区町村名から代表点を取得し、その地域を地図の中心に表示できます。
+- **自治体を地図に並べる**　検索した自治体の代表点をGeoJSONに変換し、地図上にまとめて表示できます。
+
 ## 使用例　店舗の位置から都道府県を補う
 
 東京駅の近くにある店舗を登録する場面です。「東京駅」と「太平洋」で判定結果を比較できます。地名検索に切り替えて「府中市」と入力すると、東京と広島の候補が表示されます。手元の [docs/index.html](docs/index.html) をブラウザで開くと試せます。
@@ -14,13 +20,11 @@
 
 ## 使い方
 
-GitHub から導入する場合は Git と npm が必要です。サンプルの実行には Node.js 22.18 以降を推奨します。実行時の外部依存はありません。
+サンプルの実行には Node.js 22.18 以降を推奨します。実行時の外部依存はありません。
 
 ```sh
-npm install github:takumi-dev/jp-place-points#v0.1.0
+npm install jp-place-points
 ```
-
-手元のソースから使う場合は、リポジトリ直下で `npm ci`、`npm pack` の順に実行します。アプリのフォルダで `npm install /path/to/jp-place-points-0.1.0.tgz` を実行してください。
 
 店舗の登録画面で、判定の確度が高い場合だけ都道府県を入力しておく例です。ほかの場合は利用者に選んでもらいます。
 
@@ -32,6 +36,77 @@ const region = regionAtWithConfidence(store.lat, store.lng)
 const preset = region.confidence === 'high' ? region.prefecture?.name : undefined
 console.log(preset ?? '要確認') // => 東京都
 ```
+
+## CDNから素のJavaScriptで使う
+
+バンドラーもnpmも不要です。公開後は、バージョン固定の以下のURLから、全データ入りの単一スクリプトを読み込めます。
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/jp-place-points@0.1.0/dist/browser.js"></script>
+<script>
+const points = JpPlacePoints.findPlaces('府中市');
+const region = JpPlacePoints.regionAtWithConfidence(35.6812, 139.7671);
+console.log(points.map(p => p.name), region.prefecture?.name); // 東京都
+</script>
+```
+
+- npm公開後の代替CDN: `https://unpkg.com/jp-place-points@0.1.0/dist/browser.js`
+- npm公開前でも使えるGitHub Pages版（Pages公開後）: `https://takumi-dev.github.io/jp-place-points/v0.1.0/jp-place-points.js`
+- [ブラウザで試す](https://takumi-dev.github.io/jp-place-points/browser.html): 座標入力またはボタンで許可を得て現在地を利用できます。計算は端末内で行い、位置情報をサーバーへ送信しません。現在地取得にはHTTPS等の安全なコンテキストとユーザー許可が必要です。
+- npmのESM版（`jp-place-points`、`jp-place-points/reverse`）も従来通りです。データは概略的な代表点・境界で、法的な行政区域や住所を確定する用途には使えません。
+
+## 結果のデータ構造
+
+`regionAtWithConfidence()` は都道府県の推定結果を1件返します。まず `status` と `confidence` を確認し、判定が難しい場合は `candidates` を表示できます。
+
+| プロパティ | 型 | 内容 |
+| --- | --- | --- |
+| `status` | `string` | `inside`（区域内）、`estimated`（推定）、`unmatched`（該当なし） |
+| `prefecture` | `Place` / `undefined` | 選ばれた都道府県。該当なしなら `undefined` |
+| `confidence` | `string` | 確度は `high`、`medium`、`low`、`none` の4段階 |
+| `method` | `string` | 判定方法は `polygon`、`nearby-office`、`none` のいずれか |
+| `candidates` | `Place[]` | 候補の都道府県一覧 |
+| `edgeDistanceKm` | `number` / `undefined` | 簡略化した境界までの距離（km） |
+| `referenceDistanceKm` | `number` / `undefined` | 庁舎で補正したときの参照地点までの距離（km） |
+
+`Place` は `code`（コード）、`kind`（`prefecture` または `municipality`）、`name`（名称）、`lat`・`lng`（代表点の緯度・経度）、`source`（`area-center` または `office`）を持ちます。`prefecture`（所属都道府県コード）、`kana`、`en`、`localCode` は任意です。代表点は入力した店舗の位置とは異なります。
+
+上の例の `region` をJSONにした結果です。`undefined` の項目は省略されます。
+
+```json
+{
+  "status": "inside",
+  "prefecture": {
+    "kind": "prefecture",
+    "name": "東京都",
+    "code": "JP-13",
+    "localCode": "130001",
+    "en": "Tokyo",
+    "kana": "とうきょうと",
+    "lat": 34.991281,
+    "lng": 139.598768,
+    "source": "area-center"
+  },
+  "confidence": "high",
+  "method": "polygon",
+  "candidates": [
+    {
+      "kind": "prefecture",
+      "name": "東京都",
+      "code": "JP-13",
+      "localCode": "130001",
+      "en": "Tokyo",
+      "kana": "とうきょうと",
+      "lat": 34.991281,
+      "lng": 139.598768,
+      "source": "area-center"
+    }
+  ],
+  "edgeDistanceKm": 3.479157820212035
+}
+```
+
+`regionAt()` は `status`、`prefecture`、`candidates`、`edgeDistanceKm` の4項目を返します。`getPlace()` は `Place` または `undefined`、`findPlaces()` は `Place[]`、`nearestPlace()` は `{ place, distanceKm }` または `undefined` を返します。`toGeoJSON()` は代表点を `[経度, 緯度]` 順の `Point` にした `FeatureCollection` を返します。
 
 ### 関連する操作
 

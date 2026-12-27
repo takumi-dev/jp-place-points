@@ -40,6 +40,29 @@ const { pathToFileURL } = require('node:url');
     assert.deepEqual(errors, []);
     await page.setViewportSize({ width: 1120, height: 880 });
     await page.screenshot({ path: 'jp-place-points-demo.png', fullPage: true });
+    // Test the browser bundle and permission path without reading the device's actual position.
+    await page.addInitScript(() => {
+      globalThis.gpsCalls = 0;
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+        getCurrentPosition(success, failure) {
+          if (++globalThis.gpsCalls === 1) success({ coords: { latitude: 35.6812, longitude: 139.7671 } });
+          else failure({ code: 1 });
+        }
+      }});
+    });
+    await page.goto(pathToFileURL('docs/browser.html').href);
+    assert.match(await page.locator('#message').innerText(), /東京都/);
+    assert.equal(await page.evaluate(() => globalThis.gpsCalls), 0);
+    await page.locator('#lat').fill('20');
+    await page.locator('#lng').fill('150');
+    await page.getByRole('button', { name: '都道府県を推定' }).click();
+    assert.match(await page.locator('#message').innerText(), /該当なし/);
+    await page.locator('#location').click();
+    assert.match(await page.locator('#message').innerText(), /東京都/);
+    await page.locator('#location').click();
+    assert.match(await page.locator('#message').innerText(), /拒否/);
+    assert.equal(await page.evaluate(() => globalThis.gpsCalls), 2);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }
